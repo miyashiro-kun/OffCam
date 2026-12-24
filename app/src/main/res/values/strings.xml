@@ -15,4 +15,6 @@
     <string name="saved">Video tersimpan di Movies/ScreenOffCamera</string>
     <string name="stopped_error">Rekaman berhenti karena error (kode %1$d)</string>
     <string name="start_failed">Gagal memulai rekaman</string>
+    <string name="tile_back">Rekam belakang</string>
+    <string name="tile_front">Rekam depan</string>
 </resources>

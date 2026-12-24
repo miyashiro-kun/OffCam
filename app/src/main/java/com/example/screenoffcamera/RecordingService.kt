@@ -80,6 +80,7 @@ class RecordingService : LifecycleService() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ScreenOffCamera:recording")
             .apply { acquire(MAX_DURATION_MS) }
+        activeFront = useFront
         state.value = true
 
         val future = ProcessCameraProvider.getInstance(this)
@@ -262,6 +263,10 @@ class RecordingService : LifecycleService() {
         private const val CHANNEL_ID = "recording"
         private const val NOTIFICATION_ID = 1
         private const val MAX_DURATION_MS = 4 * 60 * 60 * 1000L
+
+        /** Kamera yang dipakai rekaman terakhir; dibaca oleh tile. */
+        var activeFront = false
+            private set
 
         private val state = MutableLiveData(false)
         val isRecording: LiveData<Boolean> = state

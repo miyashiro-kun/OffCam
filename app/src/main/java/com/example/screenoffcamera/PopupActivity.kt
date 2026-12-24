@@ -8,12 +8,17 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.android.material.color.DynamicColors
 
 /** Popup kecil di atas layar; langsung menutup setelah pilihan dibuat. */
-class PopupActivity : ComponentActivity() {
+open class PopupActivity : AppCompatActivity() {
+
+    /** null: tampilkan pilihan; selain itu langsung rekam dengan kamera tersebut. */
+    protected open val autoStartFront: Boolean? = null
+    private var autoStartPending = false
 
     private var useFront = false
     private var closeWhenRecording = false
@@ -37,7 +42,9 @@ class PopupActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
+        autoStartPending = savedInstanceState == null
         setContentView(R.layout.popup)
 
         useFront = savedInstanceState?.getBoolean(KEY_FRONT) ?: false
@@ -66,6 +73,14 @@ class PopupActivity : ComponentActivity() {
             front.visibility = if (recording) View.GONE else View.VISIBLE
             stop.visibility = if (recording) View.VISIBLE else View.GONE
         }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        // Dijalankan setelah activity terlihat, agar akses kamera diizinkan sistem.
+        val front = autoStartFront ?: return
+        if (autoStartPending && RecordingService.isRecording.value != true) choose(front)
+        autoStartPending = false
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -8,11 +8,18 @@ import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CaptureRequest
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
@@ -91,7 +98,8 @@ class RecordingService : LifecycleService() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    @SuppressLint("MissingPermission") // Izin dicek di MainActivity.
+    @SuppressLint("MissingPermission") // Izin dicek di PopupActivity.
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun record(provider: ProcessCameraProvider, useFront: Boolean) {
         val recorder = Recorder.Builder()
             .setQualitySelector(
@@ -101,12 +109,39 @@ class RecordingService : LifecycleService() {
                 )
             )
             .build()
-        val videoCapture = VideoCapture.withOutput(recorder)
         val selector = if (useFront) {
             CameraSelector.DEFAULT_FRONT_CAMERA
         } else {
             CameraSelector.DEFAULT_BACK_CAMERA
         }
+
+        // OIS (hardware) diutamakan; EIS (software, gambar sedikit terpotong) jadi cadangan.
+        val cameraInfo = provider.getCameraInfo(selector)
+        val hasOis = Camera2CameraInfo.from(cameraInfo)
+            .getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION
+            )
+            ?.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
+        val useEis = !hasOis &&
+            Recorder.getVideoCapabilities(cameraInfo).isStabilizationSupported
+
+        val builder = VideoCapture.Builder(recorder)
+        if (hasOis) {
+            Camera2Interop.Extender(builder).setCaptureRequestOption(
+                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
+                CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON
+            )
+        } else if (useEis) {
+            builder.setVideoStabilizationEnabled(true)
+        }
+        val videoCapture = builder.build()
+        showStabilizer(
+            when {
+                hasOis -> R.string.stabilizer_ois
+                useEis -> R.string.stabilizer_eis
+                else -> R.string.stabilizer_none
+            }
+        )
 
         provider.unbindAll()
         provider.bindToLifecycle(this, selector, videoCapture)
@@ -176,7 +211,14 @@ class RecordingService : LifecycleService() {
         super.onDestroy()
     }
 
-    private fun buildNotification(): Notification {
+    private fun showStabilizer(label: Int) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(getString(label)))
+    }
+
+    private fun buildNotification(
+        text: String = getString(R.string.recording_text)
+    ): Notification {
         val channel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.channel_name),
@@ -193,17 +235,18 @@ class RecordingService : LifecycleService() {
         val openIntent = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            Intent(this, PopupActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_record)
             .setContentTitle(getString(R.string.recording_title))
-            .setContentText(getString(R.string.recording_text))
+            .setContentText(text)
             .setContentIntent(openIntent)
             .addAction(R.drawable.ic_record, getString(R.string.stop), stopIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setUsesChronometer(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

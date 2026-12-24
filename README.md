@@ -3,17 +3,18 @@
 Aplikasi Android (Kotlin + CameraX) yang merekam video dan suara saat layar mati atau terkunci.
 
 ## Fitur
-- Pilih kamera depan atau belakang
+- Ketuk ikon: muncul popup pilihan rekam (kamera belakang/depan), tanpa halaman aplikasi
+- Stabilizer otomatis: OIS jika tersedia, jika tidak EIS; statusnya tampil di notifikasi
 - Rekaman berjalan di foreground service, maksimal 4 jam per sesi
 - Notifikasi "Sedang merekam" dengan tombol Stop, juga di lockscreen
 - Hasil disimpan di `Movies/ScreenOffCamera`
 
 ## Cara pakai
-1. Buka aplikasi, tekan **Mulai rekam**, izinkan kamera, mikrofon, dan notifikasi.
+1. Ketuk ikon, pilih kamera, izinkan kamera, mikrofon, dan notifikasi. Popup menutup sendiri.
 2. Matikan layar.
-3. Hentikan lewat notifikasi atau aplikasi.
+3. Hentikan lewat notifikasi, atau ketuk ikon lalu **Stop**.
 
-Rekaman harus dimulai dari dalam aplikasi, karena Android membatasi akses kamera dari background.
+Rekaman harus dimulai dari popup aplikasi, karena Android membatasi akses kamera dari background.
 
 ## Build APK
 Push ke GitHub, buka tab **Actions** > **Build APK** > pilih run > unduh artifact
